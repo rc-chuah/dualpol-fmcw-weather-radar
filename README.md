@@ -7,7 +7,7 @@
 [![Bands](https://img.shields.io/badge/Bands-24%20%7C%2060%20%7C%2077%20GHz_SRD%2FISM-brightgreen.svg)](#globally-license-exempt-srd--ism-frequency-bands)
 [![Format](https://img.shields.io/badge/Output-CF%2FRadial_1.4_NetCDF-purple.svg)](#exported-weather-radar-products)
 
-**Globally license-exempt SRD/ISM (24/60/77 GHz) 360-degree motorized dual-polarization FMCW parabolic dish weather radar with ESP32-S3 GPS/IMU stabilization, real-time Rust 2024 DSP, ZPHI rain-attenuation correction, and Py-ART HUD.**
+**Globally license-exempt SRD/ISM (24/60/77 GHz) 360-degree motorized dual-polarization FMCW parabolic dish weather radar with ESP32-S3 GPS/IMU stabilization, 8-channel 4-RX digital beamforming (DBF), real-time Rust 2024 DSP, ZPHI rain-attenuation correction, and Py-ART HUD.**
 
 ---
 
@@ -17,36 +17,37 @@
 +-------------------------------------------------------------------------+
 |                  360-DEGREE MOTORIZED PARABOLIC TURRET                  |
 |                                                                         |
-|   [ Orthogonal H+V FMCW Front-Ends (24 / 60 / 77 GHz) @ Prime Focus ]   |
-|                                   |                                     |
-|                          LVDS High-Speed Bus                            |
-|                                   v                                     |
-|                        [ DCA1000EVM FPGA Board ]                        |
-|                                   |                                     |
-|                     1000Base-T Gigabit Slip Ring                        |
-|                                   |                                     |
+|   [ Orthogonal H+V 4-RX FMCW Front-Ends (24/60/77 GHz) @ Prime Focus ]  |
+|                ^                                  |                     |
+|                | 50 Hz Hardware SYNC_IN           | LVDS High-Speed     |
+|                |                                  v                     |
+|                |                   [ Dual DCA1000EVM FPGA Boards ]      |
+|                |                                  |                     |
+|                |                     1000Base-T Gigabit Slip Ring       |
+|                |                                  |                     |
 |   [ NEMA 17 + TMC2209 ] <--- [ ESP32-S3 ] <--- [ AS5600 + A3144 Hall ]  |
 |   [ Elevation Stepper ]           |        <--- [ BNO085 9-DOF AHRS ]   |
 |                                   |        <--- [ u-blox NEO-M9N GPS ]  |
 +-----------------------------------|-------------------------------------+
                                     |
-                     UDP Ports 4098 (I/Q) & 4099 (Pose)
+               UDP Ports 4098 (H/V I/Q) & 4099 (AHRS/GPS Pose)
                                     v
 +-------------------------------------------------------------------------+
 |                 REAL-TIME RUST 2024 DSP ENGINE (main.rs)                |
 |                                                                         |
-|  1. 1D Range-FFT + 2D Doppler-FFT + Vehicle Velocity Clutter Notch      |
-|  2. Dual-Pol Covariance: DBZ, VEL, WIDTH, ZDR, PHIDP, KDP, RHOHV        |
-|  3. ZPHI (PhiDP) Tropical Rain Attenuation Correction                   |
-|  4. Fuzzy-Logic Hydrometeor Classification (HID: 0-5)                   |
-|  5. CF/Radial 1.4 NetCDF Sweep Writer (./sweeps/*.nc)                   |
+|  1. 8-Channel (4-RX H + 4-RX V) Boresight Sum or 5-Beam Elevation DBF   |
+|  2. 1D Range-FFT + 2D Doppler-FFT + Vehicle Velocity Clutter Notch      |
+|  3. Dual-Pol Covariance: DBZ, VEL, WIDTH, ZDR, PHIDP, KDP, RHOHV        |
+|  4. ZPHI (PhiDP) Tropical Rain Attenuation Correction                   |
+|  5. Fuzzy-Logic Hydrometeor Classification (HID: 0-5)                   |
+|  6. CF/Radial 1.4 NetCDF Sweep Writer (./sweeps/*.nc)                   |
 +-----------------------------------|-------------------------------------+
                                     |
                                     v
 +-------------------------------------------------------------------------+
 |                 PYTHON AUTOMATION & LIVE CHASE HUD                      |
 |                                                                         |
-|  - radar_boot_launcher.py : FPGA/UART startup & clean Ctrl+C shutdown   |
+|  - radar_boot_launcher.py : Dual-FPGA/UART boot & clean Ctrl+C shutdown |
 |  - sweep_archiver.py      : Rolling .tar.gz volume archival & disk guard|
 |  - live_ppi_hud.py        : Live 4-panel Py-ART PPI & RHI viewer        |
 +-------------------------------------------------------------------------+
@@ -78,18 +79,18 @@ dualpol-fmcw-weather-radar/
 |-- start_radar.bat                    # One-click Windows launcher with background worker cleanup
 |-- README.md                          # Project documentation
 |-- src/
-|   `-- main.rs                        # Zero-copy UDP I/Q capture, 2D-FFT, ZPHI, dual-pol moments, NetCDF writer
+|   `-- main.rs                        # 8-channel 4-RX DBF, 2D-FFT, ZPHI, dual-pol moments, NetCDF writer
 |-- firmware/
 |   |-- platformio.ini                 # PlatformIO configuration for ESP32-S3
 |   `-- src/
-|       `-- turret_firmware.cpp        # Stepper VCP/RHI scheduler, AS5600, A3144 Hall, BNO085, NEO-M9N
+|       `-- turret_firmware.cpp        # 50 Hz SYNC_IN trigger, VCP/RHI scheduler, AS5600, BNO085, NEO-M9N
 |-- config/
-|   `-- weather_long_range.cfg         # 150 MHz meteorological chirp profile (10 m gates, 12 dB TX backoff)
+|   `-- weather_long_range.cfg         # 150 MHz meteorological chirp profile (10 m gates, triggerSelect=2)
 |-- cad/
-|   `-- mmwave_turret_assembly.scad    # Parametric OpenSCAD prime-focus dual-EVM spider & slewing base
+|   `-- mmwave_turret_assembly.scad    # Parametric OpenSCAD vertical 4-RX dual-EVM spider & slewing base
 |-- scripts/
 |   |-- live_ppi_hud.py                # Real-time 4-panel Py-ART PPI/RHI display
-|   |-- radar_boot_launcher.py         # Automated DCA1000EVM + TI UART boot & clean shutdown controller
+|   |-- radar_boot_launcher.py         # Dual-DCA1000EVM + TI UART boot & clean shutdown controller
 |   `-- sweep_archiver.py              # Rolling .tar.gz NetCDF compressor and free-disk guard
 `-- deploy/
     |-- mmwave-radar.service           # Linux systemd real-time FIFO service unit
@@ -100,7 +101,7 @@ dualpol-fmcw-weather-radar/
 
 ## Exported Weather Radar Products (CF/Radial 1.4 NetCDF)
 
-Every completed 360-degree PPI sweep or RHI slice is exported to `./sweeps/mobile_radar_sweep_XXXX.nc` with full georeferencing (`latitude`, `longitude`, `azimuth`, `elevation`, `range`) and the following variables:
+Every completed 360-degree PPI sweep or RHI slice is exported to `./sweeps/mobile_dualpol_sweep_XXXX.nc` with full georeferencing (`latitude`, `longitude`, `azimuth`, `elevation`, `range`) and the following variables:
 
 | Variable | Units | Description |
 | :--- | :--- | :--- |
@@ -128,23 +129,35 @@ pio run --target upload
 cargo build --release
 ```
 
-### 3. Install Python Dependencies
+### 3. Calibrate 8-Channel RX Phase Offsets (Boresight Corner Reflector at Gate 10)
+```bash
+cargo run --release -- --calibrate-rx 10
+```
+
+### 4. Run DSP Engine (Boresight Mode or 5-Beam Elevation DBF Mode)
+```bash
+# Long-range coherent boresight mode (+6 dB array gain)
+cargo run --release -- --mode boresight
+
+# Hybrid 5-beam simultaneous elevation DBF mode (-3.0 to +3.0 deg)
+cargo run --release -- --mode dbf
+```
+
+### 5. Install Python Dependencies and Launch Full Stack
 ```bash
 pip install -r requirements.txt
 ```
-
-### 4. Launch Full Radar Stack
 * **Linux:**
   ```bash
   chmod +x start_radar.sh
-  ./start_radar.sh /dev/ttyUSB0 config/weather_long_range.cfg
+  ./start_radar.sh /dev/ttyUSB0 /dev/ttyUSB2 config/weather_long_range.cfg
   ```
 * **Windows:**
   ```cmd
-  start_radar.bat COM4 config\weather_long_range.cfg
+  start_radar.bat COM4 COM6 config\weather_long_range.cfg
   ```
 
-Press `Ctrl+C` (or close the HUD window) to trigger clean hardware shutdown (`sensorStop` to TI EVM and `CMD_STOP_RECORD` to DCA1000EVM).
+Press `Ctrl+C` (or close the HUD window) to trigger clean hardware shutdown (`sensorStop` to both TI EVMs and `CMD_STOP_RECORD` to both DCA1000EVM FPGA boards).
 
 ---
 
